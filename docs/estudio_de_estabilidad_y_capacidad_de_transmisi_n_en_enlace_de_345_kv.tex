@@ -1,0 +1,272 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[spanish, english, bidi=basic, provide=*]{babel}
+\babelprovide[import, onchar=ids fonts]{spanish}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Sans}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true, linkcolor=primary, urlcolor=accent, citecolor=primary]{hyperref}
+
+\definecolor{primary}{HTML}{0F2C59}
+\definecolor{accent}{HTML}{1D5D9B}
+\definecolor{lightgray}{HTML}{F4F6F9}
+\definecolor{darkgray}{HTML}{334155}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{darkgray}Estudio de Estabilidad y Capacidad de Transmisión --- Enlace 345 kV}
+\fancyhead[R]{\small\color{darkgray}DIgSILENT PowerFactory}
+\fancyfoot[C]{\small\color{darkgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\color{accent}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{primary} Estudio de Estabilidad y Capacidad de Transmisión en Enlace de 345 kV}\\[0.4cm]
+    {\Large\color{darkgray} Análisis de Estabilidad Estática, Modal, Transitoria y Control Secundario de Frecuencia en DIgSILENT PowerFactory}\\[0.4cm]
+    {\color{accent}\rule{\linewidth}{2pt}}\\[2cm]
+
+    \begin{tabularx}{0.85\textwidth}{l X}
+        \toprule
+        \textbf{Autor:} & Agustín Rojas \\
+        \textbf{Sistema Analizado:} & Red Enmallada de 345 kV / 60 Hz (10 Generadores) \\
+        \textbf{Corredor Crítico:} & Doble Circuito Bus 19 -- Bus 16 \\
+        \textbf{Herramientas:} & DIgSILENT PowerFactory, Análisis Modal y Simulaciones RMS \\
+        \textbf{Marco Normativo:} & NTSyCS / Criterios Operativos del Coordinador Eléctrico Nacional (CEN) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\large Informe Técnico Independiente --- Portafolio de Ingeniería Eléctrica}\\[0.2cm]
+    {\normalsize\color{darkgray} 2025}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section*{Resumen Ejecutivo}
+\addcontentsline{toc}{section}{Resumen Ejecutivo}
+
+El presente informe técnico evalúa la capacidad máxima de transferencia de potencia activa del corredor de doble circuito de $345\text{ kV}$ entre las barras \textbf{Bus 19} y \textbf{Bus 16} (sentido $\text{Bus 19} \rightarrow \text{Bus 16}$), considerando los fenómenos clásicos de estabilidad de sistemas eléctricos de potencia bajo criterios de seguridad $N-1$. Adicionalmente, se determina el factor de respuesta frecuencia-potencia (\textbf{BIAS}, $\beta$) del sistema para el dimensionamiento y operación del Control Automático de Generación (AGC).
+
+Los principales resultados obtenidos mediante simulación en \textbf{DIgSILENT PowerFactory} se sintetizan en la Tabla~\ref{tab:resumen_ejecutivo}.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\caption{Síntesis de resultados técnicos y límites operativos del sistema.}
+\label{tab:resumen_ejecutivo}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{lightgray}
+Fenómeno / Parámetro & Criterio / Metodología & Resultado Clave & Impacto Operativo \\
+\midrule
+Estabilidad de Tensión ($N-1$) & Banda $0{,}93\text{--}1{,}07\text{ pu}$ + margen $10\%$ & Límite teórico: $2083{,}72\text{ MW}$ \newline \textbf{Límite seguro: $1874\text{ MW}$} & \textbf{Factor limitante} de la capacidad del corredor Bus 19 -- Bus 16. \\
+\midrule
+Estabilidad Oscilatoria & Análisis Modal ($\zeta_{\min} \ge 5\%$ en $N-1$) & $\zeta_{\text{base}} = 2{,}82\% \rightarrow \mathbf{5{,}08\%}$ tras ajuste en G10 & Sin restricción de flujo en el enlace; requiere sintonía en G10. \\
+\midrule
+Estabilidad Angular Transitoria & Simulaciones RMS ante fallas $N-1$ y $N-2$ ($|\Delta\delta| \le 120^\circ$) & Excursión máx. $N-2$: $-103{,}1^\circ$ (estable) & Sin restricción de transferencia para contingencias creíbles. \\
+\midrule
+Factor BIAS del Sistema ($\beta$) & Desconexión de G03, G05 y G07 sin AGC ($t = 200\text{ s}$) & \textbf{$\beta = 704{,}84\text{ MW/Hz}$} & Parámetro base para regulación secundaria óptima (AGC). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Capacidad de Transmisión del Corredor Bus 19 -- Bus 16}
+
+El objetivo de esta primera etapa es determinar la potencia máxima que puede transferirse de manera segura desde el \textbf{Bus 19} hacia el \textbf{Bus 16} a través del enlace de doble circuito de $345\text{ kV}$ (\texttt{Line 16-19 A} y \texttt{Line 16-19 B}), evaluando secuencialmente las restricciones por estabilidad de tensión, estabilidad de pequeña señal (oscilatoria) y estabilidad transitoria (angular).
+
+\subsection{Estabilidad de Tensión y Análisis de Sensibilidades}
+
+\subsubsection{Metodología y Criterios Normativos}
+Para un sistema de transmisión de $345\text{ kV}$ (rango nominal de $200\text{ kV}$ a $500\text{ kV}$), la banda admisible de tensión en estado normal se sitúa entre $0{,}95\text{ pu}$ y $1{,}05\text{ pu}$. Ante una contingencia simple ($N-1$) correspondiente a la pérdida de uno de los circuitos paralelos (\texttt{Line 16-19 A}), el sistema ingresa a un estado de alerta donde los límites reglamentarios de tensión se amplían al rango de $0{,}93\text{ pu}$ a $1{,}07\text{ pu}$.
+
+Dado que la generación nativa conectada en el entorno inmediato del Bus 19 no basta por sí sola para llevar la línea restante (\texttt{Line 16-19 B}) al colapso de tensión, se modeló una inyección equivalente de gran capacidad (representativa de una interconexión troncal de alta potencia) en el Bus 19. Incrementando progresivamente dicha transferencia hacia el Bus 16, se registraron la tensión en barras y las sensibilidades de tensión respecto a potencia activa y reactiva:
+\begin{equation}
+    S_P = \frac{\partial V}{\partial P} \quad \left[\frac{\text{pu}}{\text{MW}}\right], \qquad S_Q = \frac{\partial V}{\partial Q} \quad \left[\frac{\text{pu}}{\text{MVAr}}\right]
+\end{equation}
+
+Estas derivadas se obtuvieron tanto mediante diferencias finitas discretas entre flujos de potencia sucesivos como directamente a través de la matriz Jacobiana en DIgSILENT PowerFactory.
+
+\subsubsection{Resultados de la Curva PV y Sensibilidades}
+El trazado de la \textbf{Curva PV} en el Bus 16 (extremo receptor del enlace) evidencia una relación inversa no lineal entre la potencia activa transmitida y la magnitud de tensión. Conforme aumenta el flujo por el circuito remanente, la pendiente de caída de tensión se pronuncia debido al incremento cuadrático en las pérdidas reactivas de la línea ($I^2 X$).
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Puntos característicos de operación en la Curva PV y sensibilidades (PowerFactory) bajo condición $N-1$.}
+\label{tab:curva_pv}
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X}
+\toprule
+\rowcolor{lightgray}
+Potencia Activa $P$ [MW] & Tensión Bus 16 [pu] & Sensibilidad $\partial V / \partial P$ [pu/MW] & Sensibilidad $\partial V / \partial Q$ [pu/MVAr] \\
+\midrule
+$1904{,}76$ & $> 0{,}950$ & $-5{,}188 \times 10^{-5}$ & $-1{,}130 \times 10^{-4}$ \\
+$2004{,}28$ & $0{,}944$ & $-8{,}527 \times 10^{-5}$ & $-1{,}240 \times 10^{-4}$ \\
+$\mathbf{2083{,}72}$ & $\mathbf{0{,}930}$ & $\mathbf{-1{,}018 \times 10^{-4}}$ & $\mathbf{-1{,}316 \times 10^{-4}}$ \\
+$2123{,}36$ & $0{,}921$ & $-2{,}061 \times 10^{-4}$ & $-1{,}657 \times 10^{-4}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Como se desprende de la Tabla~\ref{tab:curva_pv}:
+\begin{itemize}
+    \item El umbral mínimo reglamentario de $0{,}93\text{ pu}$ en estado de alerta $N-1$ se alcanza exactamente a una transferencia de \textbf{$2083{,}72\text{ MW}$}. Cualquier incremento adicional viola la norma de calidad de servicio y aproxima el punto de operación a la nariz de la curva PV (colapso de tensión).
+    \item Mientras el cálculo por diferencias discretas presenta fluctuaciones numéricas cerca del límite por la alta no linealidad del sistema, las sensibilidades exactas del Jacobiano de PowerFactory muestran una degradación abrupta a partir de los $2083\text{ MW}$: entre $2083{,}72\text{ MW}$ y $2123{,}36\text{ MW}$ (un incremento de apenas $39{,}6\text{ MW}$), la magnitud de $\partial V/\partial P$ se duplica desde $-1{,}018 \times 10^{-4}$ hasta $-2{,}061 \times 10^{-4}\text{ pu/MW}$.
+\end{itemize}
+
+\subsubsection{Determinación del Límite Operativo Seguro}
+Aunque la regulación no fija un umbral numérico explícito para las derivadas $\partial V/\partial P$ y $\partial V/\partial Q$, el \textbf{Artículo 4.1.3 de la Norma Técnica de Seguridad y Calidad de Servicio (NTSyCS)} exige mantener reservas operativas de potencia reactiva suficientes para controlar tensiones en condiciones $N-1$, lo que prohíbe operar en regiones de alta sensibilidad donde pequeñas variaciones de carga degradan severamente el perfil de tensión.
+
+Siguiendo las prácticas operativas recomendadas por el \textbf{Coordinador Eléctrico Nacional (CEN)} en su Manual de Procedimientos de Transmisión para absorber incertidumbres de modelamiento y despacho, se aplica un \textbf{margen de seguridad del $10\%$} sobre el límite teórico de $2083{,}72\text{ MW}$:
+\begin{equation}
+    P_{\text{máx, seg}} = 0{,}90 \times 2083{,}72\text{ MW} \approx \mathbf{1874\text{ MW}}
+\end{equation}
+
+\subsection{Estabilidad Oscilatoria y Análisis Modal}
+
+\subsubsection{Diagnóstico Modal Pre y Post-Contingencia}
+Para evaluar si las oscilaciones electromecánicas restringen la transferencia por el corredor Bus 19 -- Bus 16 (considerando únicamente la generación existente en el sistema), se realizó un Análisis Modal exigiendo una razón de amortiguamiento mínima de $\zeta_{\min} = 5\%$ para operación $N-1$.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Evolución de los autovalores críticos y parámetros modales del sistema.}
+\label{tab:modal}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.4cm} c c c c >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{lightgray}
+Escenario Evaluado & Modo & Autovalor ($\sigma \pm j\omega_d$) & Frec. [Hz] & $\zeta$ [\%] & Estado Normativo \\
+\midrule
+Base Pre-Contingencia & Modo 23 & $-0{,}2742 \pm j7{,}2562$ & $1{,}155$ & $3{,}78\%$ & Fuera de norma ($<5\%$) \\
+Contingencia $N-1$ (\texttt{16-19 A}) & Modo 15 & $-0{,}1971 \pm j6{,}9751$ & $1{,}110$ & $2{,}82\%$ & Crítico ($<5\%$) \\
+Desconexión \texttt{Load 20} & Modo 16 & $-0{,}2024 \pm j6{,}9551$ & $1{,}107$ & $2{,}91\%$ & Crítico ($<5\%$) \\
+Ajuste Gobernador G10 & --- & --- & --- & $4{,}50\%$ & Insuficiente ($<5\%$) \\
+Ajuste AVR y PSS en G10 & Modo 27 & $\mathbf{-0{,}3588 \pm j7{,}0604}$ & $\mathbf{1{,}124}$ & $\mathbf{5{,}08\%}$ & \textbf{Cumple norma ($\ge 5\%$)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El análisis de la Tabla~\ref{tab:modal} revela un hallazgo fundamental: el sistema ya presenta un modo electromecánico subamortiguado en condición base ($\zeta = 3{,}78\%$) que se deteriora a $\zeta = 2{,}82\%$ ante la apertura de \texttt{Line 16-19 A}. Sin embargo, al verificar la respuesta temporal de potencia activa en el circuito paralelo \texttt{Line 16-19 B} mediante decremento logarítmico:
+\begin{equation}
+    \delta = \ln\left(\frac{A_1}{A_2}\right), \qquad \zeta = \frac{\delta}{\sqrt{4\pi^2 + \delta^2}}
+\end{equation}
+se obtuvo un amortiguamiento local de $\zeta = 11{,}05\%$ tras la pérdida de \texttt{Line 16-19 A} ($A_1 = 19{,}30\text{ MW}$, $A_2 = 9{,}60\text{ MW}$) y de $\zeta = 6{,}63\%$ tras la desconexión de \texttt{Load 20} ($A_1 = 61{,}20\text{ MW}$, $A_2 = 40{,}30\text{ MW}$). Esto demuestra que la oscilación crítica no se origina en el corredor Bus 19 -- Bus 16.
+
+\subsubsection{Participación, Controlabilidad y Sintonización del Generador 10}
+El análisis de factores de participación sobre el Modo 16 identificó al \textbf{Generador 10 (G10)} como el actor dominante de la oscilación (participación normalizada de $1{,}00$ en ángulo $\phi$ y $-0{,}80$ en velocidad $\omega$). A su vez, el análisis de controlabilidad confirmó que la velocidad de G10 posee la máxima sensibilidad ($1{,}00$) para desplazar el autovalor hacia el semiplano izquierdo. Eléctricamente, G10 se ubica en la zona izquierda de la red, a aproximadamente $160\text{ km}$ del corredor analizado.
+
+Para mitigar el problema en su fuente, se intervinieron los lazos de control de G10 en dos etapas:
+\begin{enumerate}
+    \item \textbf{Ajuste del Gobernador Hidráulico:} Se modificaron las constantes de tiempo y estatismo ($T_g$ de $0{,}05\text{ s}$ a $0{,}5\text{ s}$, $T_r$ de $10\text{ s}$ a $5\text{ s}$, $\delta$ de $0{,}2\text{ pu}$ a $0{,}4\text{ pu}$, $T_w$ de $0{,}75\text{ s}$ a $0{,}5\text{ s}$ y factor de golpe de ariete $a_{21}$ de $1{,}5\text{ pu}$ a $1{,}2\text{ pu}$). Esto elevó el amortiguamiento modal a $4{,}50\%$, aún por debajo del umbral exigido.
+    \item \textbf{Sintonización de AVR y PSS:} Al inspeccionar el regulador automático de tensión (\texttt{AVR 10}, modelo \texttt{avr\_IEEET1}) y el estabilizador de sistemas de potencia (\texttt{PSS 10}, modelo \texttt{pss\_CONV}), se detectó que ambas ganancias ($K_a$ y $K_{pss}$) estaban configuradas en \textbf{$5\text{ pu}$}, generando una interacción adversa entre el control de excitación y la respuesta mecánica del gobernador. Al reducir ambas ganancias de \textbf{$5\text{ pu}$ a $2\text{ pu}$}, el amortiguamiento del modo crítico (Modo 27) alcanzó \textbf{$5{,}08\%$} ($\lambda = -0{,}3588 \pm j7{,}0604$), cumpliendo la exigencia normativa y verificándose en el dominio del tiempo con $\zeta = 6{,}17\%$.
+\end{enumerate}
+
+Se concluye que \textbf{no corresponde imponer restricciones de transferencia} al enlace Bus 19 -- Bus 16 por estabilidad oscilatoria, ya que el fenómeno es ajeno a dicha área y se resuelve adecuadamente mediante la sintonía de controladores en G10.
+
+\subsection{Estabilidad Angular Transitoria}
+
+Para evaluar la estabilidad de primera oscilación y el mantenimiento del sincronismo de las 10 máquinas síncronas (referidas al generador \texttt{G02}) bajo el criterio angular normativo de $\pm 120^\circ$, se estresó la generación local al máximo ($510\text{ MW}$ entre las unidades G05 y $680\text{ MW}$ en G04) y se simularon contingencias progresivas en el dominio del tiempo (RMS).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\caption{Resumen de contingencias transitorias simuladas y respuesta angular del sistema.}
+\label{tab:angular}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{5.2cm} c >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{lightgray}
+Caso / Severidad & Descripción del Evento & Excursión Máx. & Resultado Operativo \\
+\midrule
+Caso 1 ($N-1$) & Cortocircuito en \texttt{Line 16-19 A} ($t=2\text{ s}$), despeje en $20\text{ ms}$ & Dentro de rango & Estable. Flujo se transfiere a \texttt{16-19 B} ($553{,}8\text{ MW}$) y amortigua en $12\text{ s}$. \\
+\midrule
+Caso 2 ($N-1$) & Rechazo de carga \texttt{Load 20} ($628\text{ MW}$) en $t=2\text{ s}$ & Dentro de rango & Estable. Flujo total en $1272\text{ MW}$ sin sobrepasar límites de tensión. \\
+\midrule
+Caso 3 ($N-2$) & \texttt{16-19 A} fuera + aumento carga Bus 16 + falla en \texttt{16-19 B} con despeje retardado ($100\text{ ms}$) & $-41{,}8^\circ$ (G01) & Estable. Generadores G02, G03, G07 y G08 redistribuyen el déficit. \\
+\midrule
+Caso 4 ($N-2$) & Apertura simultánea de \texttt{Line 23-24} y \texttt{Line 21-22} + carga adicional de $582\text{ MW}$ & $-43{,}3^\circ$ (G01) & Estable. Reserva rotante de G08--G10 y G02--G03 absorbe el desbalance. \\
+\midrule
+Caso 5 ($N-2$) & Falla en línea crítica \texttt{21-22} (al $98\%$ de carga, despeje $60\text{ ms}$) + salida \texttt{16-19 A} & $\mathbf{-103{,}1^\circ}$ (G01) & \textbf{Estable.} Excursión máxima bajo el límite normativo de $\pm 120^\circ$. \\
+\midrule
+Caso 6 ($N-3$) & Caso 5 + desconexión simultánea de \texttt{Load 16} & $> \pm 120^\circ$ & \textbf{Pérdida de sincronismo.} Escenario extremo múltiple de baja probabilidad. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Los resultados de la Tabla~\ref{tab:angular} confirman que la alta densidad de enmallamiento de la red de $345\text{ kV}$ proporciona caminos alternativos robustos para redistribuir los flujos ante fallas simples ($N-1$) y dobles ($N-2$), incluso con tiempos de despeje degradados ($60\text{ ms}$ a $100\text{ ms}$ frente a los $20\text{ ms}$ nominales). La pérdida de sincronismo ocurre únicamente ante una contingencia triple simultánea ($N-3$) altamente improbable, por lo que \textbf{la estabilidad angular no impone restricciones} a la capacidad de transmisión del enlace Bus 19 -- Bus 16.
+
+\subsection{Síntesis de Capacidad de Transmisión}
+Al integrar los tres estudios dinámicos y estáticos:
+\begin{itemize}
+    \item La \textbf{estabilidad angular} y la \textbf{estabilidad oscilatoria} (una vez sintonizadas las ganancias $K_a = K_{pss} = 2\text{ pu}$ en G10) no restringen la operación del corredor.
+    \item El \textbf{factor limitante} es la \textbf{estabilidad de tensión en condición $N-1$}, que alcanza el límite de alerta de $0{,}93\text{ pu}$ en el Bus 16 a los $2083{,}72\text{ MW}$.
+    \item Incorporando el margen de seguridad operativo del $10\%$ establecido por el CEN, se garantiza que el doble circuito \textbf{Bus 19 -- Bus 16 puede operar de forma segura y estable hasta una transferencia máxima de $1874\text{ MW}$}.
+\end{itemize}
+
+\section{Control Secundario de Frecuencia y Estimación del Factor BIAS}
+
+\subsection{Metodología de Simulación}
+El factor de respuesta frecuencia-potencia del sistema (\textbf{BIAS}, $\beta$) cuantifica la variación de potencia activa total del sistema frente a una desviación estacionaria de frecuencia producto de la acción conjunta de la regulación primaria de velocidad (gobernadores) y el amortiguamiento natural de la carga:
+\begin{equation}
+    \beta = \frac{\Delta P}{\Delta f} = \frac{P_{\text{pre}} - P_{\text{post}}}{f_0 - f_{\text{est}}} \quad \left[\frac{\text{MW}}{\text{Hz}}\right]
+\end{equation}
+
+Para estimar $\beta$ sin distorsiones derivadas de la compensación secundaria, se verificó en el caso de estudio que el sistema carece de Control Automático de Generación (AGC) activo, de modo que tras una perturbación la frecuencia se estabiliza en un valor permanente distinto de $f_0 = 60{,}00\text{ Hz}$.
+
+Se ejecutaron tres simulaciones dinámicas independientes desconectando en $t = 2\text{ s}$ las unidades síncronas \textbf{G03}, \textbf{G05} y \textbf{G07}. Se definió un horizonte de simulación de \textbf{$200\text{ s}$}, justificado porque las oscilaciones electromecánicas y la respuesta de los gobernadores hidráulicos se extinguen completamente alrededor de los $160\text{ s}$, permitiendo tomar la lectura de estado estacionario con total certeza en \textbf{$t = 180\text{ s}$} en el \textbf{Bus 3} (dado que la frecuencia en régimen permanente es una variable global del sistema interconectado).
+
+\subsection{Resultados y Cálculo del BIAS del Sistema}
+
+La Tabla~\ref{tab:bias} detalla los parámetros pre-contingencia, las frecuencias medidas en $t = 180\text{ s}$ y el factor BIAS calculado para cada evento de desconexión.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Cálculo individual y promedio del factor BIAS ($\beta$) del sistema ($f_0 = 60{,}00\text{ Hz}$).}
+\label{tab:bias}
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}p{1.8cm} >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X}
+\toprule
+\rowcolor{lightgray}
+Unidad & $\Delta P$ Desc. [MW] & $f_{\text{pre}}$ [Hz] & $f_{\text{est}}$ ($t=180\text{ s}$) [Hz] & $\Delta f$ [Hz] & BIAS $\beta_i$ [MW/Hz] \\
+\midrule
+\textbf{G03} & $650$ & $60{,}00$ & $59{,}04$ & $0{,}96$ & $677{,}083$ \\
+\textbf{G05} & $508$ & $60{,}00$ & $59{,}36$ & $0{,}64$ & $793{,}750$ \\
+\textbf{G07} & $560$ & $60{,}00$ & $59{,}13$ & $0{,}87$ & $643{,}678$ \\
+\midrule
+\rowcolor{lightgray}
+\multicolumn{5}{r}{\textbf{BIAS Promedio del Sistema ($\beta_{\text{sis}}$):}} & $\mathbf{704{,}837\text{ MW/Hz}}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El valor representativo del BIAS del sistema corresponde al promedio de los tres ensayos:
+\begin{equation}
+    \beta_{\text{sis}} = \frac{677{,}083 + 793{,}750 + 643{,}678}{3} = \mathbf{704{,}84\text{ MW/Hz}}
+\end{equation}
+
+\subsection{Importancia Operativa del BIAS en el Control Secundario (AGC)}
+
+Una estimación precisa del factor $\beta$ es crítica para el desempeño del Control Automático de Generación (AGC) y el cálculo del Error de Control de Área ($\text{ACE} = \Delta P_{\text{tie}} + 10\beta \Delta f$):
+
+\begin{itemize}
+    \item \textbf{Prevención de sub-compensación y sobre-compensación:} Si el parámetro configurado en el AGC subestima el BIAS real del sistema, el controlador solicitará un aporte insuficiente de reserva secundaria, dejando un error estacionario de frecuencia permanente por debajo del valor nominal. Por el contrario, sobreestimar $\beta$ induce una inyección excesiva de potencia que provoca sobreimpulsos de frecuencia, oscilaciones entre áreas y desgaste mecánico innecesario en las válvulas y servomotores de las unidades reguladoras.
+    \item \textbf{Despacho óptimo de regulación secundaria:} El AGC utiliza el valor de $\beta$ para dimensionar con exactitud la magnitud total del desbalance generación-demanda en tiempo real, seleccionar qué unidades sincrónicas deben participar según su disponibilidad y margen de reserva, y distribuir la consigna de potencia bajo criterios de despacho económico, minimizando los costos operativos sin comprometer la seguridad del sistema.
+\end{itemize}
+
+\end{document}
